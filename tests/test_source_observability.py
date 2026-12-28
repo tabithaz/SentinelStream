@@ -88,6 +88,10 @@ def test_source_aggregates_are_bounded_with_visible_overflow() -> None:
     assert set(stats["sources"]) == {"sensor-a", "sensor-b"}
     assert stats["sources"]["sensor-a"]["processed"] == 2
     assert stats["cardinality"] == {
+        "tracked_metrics": 3,
+        "metric_limit": 1000,
+        "metric_overflow_events": 0,
+        "metric_overflow_anomalies": 0,
         "tracked_sources": 2,
         "source_limit": 2,
         "source_overflow_events": 2,

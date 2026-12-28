@@ -40,6 +40,7 @@ class EventProcessor:
         source_cardinality_limit: int = 1000,
         stream_cardinality_limit: int = 5000,
         threshold_history_size: int = 100,
+        metric_cardinality_limit: int = 1000,
     ) -> None:
         if history_size <= 0:
             raise ValueError("history_size must be greater than zero")
@@ -51,6 +52,8 @@ class EventProcessor:
             raise ValueError("source_cardinality_limit must be greater than zero")
         if stream_cardinality_limit <= 0:
             raise ValueError("stream_cardinality_limit must be greater than zero")
+        if metric_cardinality_limit <= 0:
+            raise ValueError("metric_cardinality_limit must be greater than zero")
         if threshold_history_size <= 0:
             raise ValueError("threshold_history_size must be greater than zero")
 
@@ -73,6 +76,9 @@ class EventProcessor:
         self._out_of_order = 0
         self._metric_counts: dict[str, int] = defaultdict(int)
         self._metric_anomalies: dict[str, int] = defaultdict(int)
+        self._metric_cardinality_limit = metric_cardinality_limit
+        self._metric_overflow_events = 0
+        self._metric_overflow_anomalies = 0
         self._source_counts: dict[str, int] = defaultdict(int)
         self._source_anomalies: dict[str, int] = defaultdict(int)
         self._source_out_of_order: dict[str, int] = defaultdict(int)
@@ -97,6 +103,7 @@ class EventProcessor:
             "history_size": ("SENTINELSTREAM_HISTORY_SIZE", 1000),
             "deduplication_size": ("SENTINELSTREAM_DEDUPLICATION_SIZE", 5000),
             "idempotency_size": ("SENTINELSTREAM_IDEMPOTENCY_SIZE", 5000),
+            "metric_cardinality_limit": ("SENTINELSTREAM_METRIC_CARDINALITY_LIMIT", 1000),
             "source_cardinality_limit": (
                 "SENTINELSTREAM_SOURCE_CARDINALITY_LIMIT",
                 1000,
@@ -165,7 +172,12 @@ class EventProcessor:
 
             self._remember_event_key(event_key)
             self._processed += 1
-            self._metric_counts[metric] += 1
+            track_metric = (metric in self._metric_counts or
+                            len(self._metric_counts) < self._metric_cardinality_limit)
+            if track_metric:
+                self._metric_counts[metric] += 1
+            else:
+                self._metric_overflow_events += 1
             if source_bucket is None:
                 self._source_overflow_events += 1
             else:
@@ -174,7 +186,10 @@ class EventProcessor:
             anomaly = self._is_anomaly(event)
             if anomaly:
                 self._anomalies += 1
-                self._metric_anomalies[metric] += 1
+                if track_metric:
+                    self._metric_anomalies[metric] += 1
+                else:
+                    self._metric_overflow_anomalies += 1
                 if source_bucket is None:
                     self._source_overflow_anomalies += 1
                 else:
@@ -735,6 +750,10 @@ class EventProcessor:
                 "anomaly_rate": self._anomalies / self._processed if self._processed else 0.0,
                 "out_of_order_rate": self._out_of_order / self._processed if self._processed else 0.0,
                 "cardinality": {
+                    "tracked_metrics": len(self._metric_counts),
+                    "metric_limit": self._metric_cardinality_limit,
+                    "metric_overflow_events": self._metric_overflow_events,
+                    "metric_overflow_anomalies": self._metric_overflow_anomalies,
                     "tracked_sources": len(self._source_counts),
                     "source_limit": self._source_cardinality_limit,
                     "source_overflow_events": self._source_overflow_events,

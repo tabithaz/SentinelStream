@@ -142,6 +142,16 @@ def render_prometheus_metrics(
                 f"{name} {value:.15g}",
             )
         )
+    cardinality = stats.get("cardinality", {})
+    if "metric_overflow_events" in cardinality:
+        lines.extend((
+            "# HELP sentinelstream_metric_overflow_events_total Accepted events excluded from bounded metric aggregates.",
+            "# TYPE sentinelstream_metric_overflow_events_total counter",
+            f"sentinelstream_metric_overflow_events_total {cardinality['metric_overflow_events']}",
+            "# HELP sentinelstream_metric_overflow_anomalies_total Anomalous events excluded from bounded metric aggregates.",
+            "# TYPE sentinelstream_metric_overflow_anomalies_total counter",
+            f"sentinelstream_metric_overflow_anomalies_total {cardinality['metric_overflow_anomalies']}",
+        ))
     if requests is not None:
         lines.extend((
             "# HELP sentinelstream_http_requests_total Completed HTTP requests by route and status.",

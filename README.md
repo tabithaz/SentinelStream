@@ -2,7 +2,7 @@
 
 SentinelStream is a FastAPI service for validating telemetry events and diagnosing the health of event-processing streams. It accepts individual events or bounded batches, detects anomalies, duplicates, and ordering problems, and exposes operational reports for throughput, capacity, reliability, and recovery.
 
-The project focuses on the processing and observability layer that would sit behind a Kafka or similar event broker. Its current implementation is self-contained: event history and deduplication keys are bounded in memory so it can be run and reviewed without external infrastructure. Source and metric aggregates are retained for the process lifetime.
+The project focuses on the processing and observability layer that would sit behind a Kafka or similar event broker. Its current implementation is self-contained: event history and deduplication keys are bounded in memory so it can be run and reviewed without external infrastructure. Bounded source and metric aggregates are retained for the process lifetime; overflow counters preserve visibility when cardinality limits are reached.
 
 ## Current capabilities
 
@@ -27,7 +27,7 @@ The project focuses on the processing and observability layer that would sit beh
 - Direct event lookup by ID within the bounded retention window
 - Bounded event-context windows for incident investigation
 - Cursor-based pagination through retained event history
-- Bounded source aggregates and LRU stream-ordering state for cardinality safety
+- Bounded source and metric aggregates and LRU stream-ordering state for cardinality safety
 - Filtered NDJSON event export for incident analysis and replay pipelines
 - Spreadsheet-safe CSV event export for analyst handoff and incident review
 - Bounded, atomic NDJSON replay for incident reproduction
@@ -42,7 +42,7 @@ The project focuses on the processing and observability layer that would sit beh
 - Prometheus RED metrics for HTTP request rate, errors, latency, and in-flight work
 - Release and source-revision provenance in health checks and Prometheus metrics
 - Fail-closed Kubernetes readiness checks with bounded-cardinality headroom
-- Highly available Kubernetes deployment with hardened pod security and zero-downtime rollouts
+- Kubernetes replica deployment with hardened pod security and rolling updates (state remains replica-local)
 - Least-privilege Kubernetes identity without API-token or service-link injection
 - Failure-domain-aware Kubernetes placement across zones and hosts
 - Readiness-aware graceful pod draining that rejects new mutations during shutdown
@@ -127,6 +127,7 @@ number of seconds; use `0` only when future-skew protection must be disabled.
 Production memory bounds are configurable without rebuilding the service. Set
 `SENTINELSTREAM_HISTORY_SIZE`, `SENTINELSTREAM_DEDUPLICATION_SIZE`,
 `SENTINELSTREAM_IDEMPOTENCY_SIZE`, `SENTINELSTREAM_SOURCE_CARDINALITY_LIMIT`,
+`SENTINELSTREAM_METRIC_CARDINALITY_LIMIT` (default 1000),
 `SENTINELSTREAM_STREAM_CARDINALITY_LIMIT`, or
 `SENTINELSTREAM_THRESHOLD_HISTORY_SIZE` to positive integers. SentinelStream
 fails fast during startup when any capacity setting is invalid instead of
@@ -170,6 +171,11 @@ stable ETags with `Cache-Control: no-cache`. Polling clients can send
 repeated response bodies while still revalidating every request.
 
 ## Run on Kubernetes
+
+**State scope:** Each replica owns independent in-memory history, deduplication,
+threshold configuration, and metrics. The deployment provides HTTP availability,
+not globally consistent processing. For a single coherent demo, use one replica;
+production would require a broker partition assignment and shared durable state.
 
 The deployment manifest starts with two replicas behind a ClusterIP service and
 uses separate startup, liveness, and readiness probes. It also sets CPU and
@@ -216,6 +222,21 @@ the resource metrics API. The manifest references
 image with an immutable release tag from the target registry before a production
 rollout. The readiness threshold and ingestion body limit are configured as
 environment variables in the manifest.
+
+## Portfolio demo
+
+Start the API with the local instructions above, then run:
+
+```bash
+python -m app.demo
+```
+
+This sends a fictional, correlated incident with normal readings, an anomaly,
+an out-of-order event, and an exact duplicate; it prints the ingestion result.
+Visit [the dashboard](http://127.0.0.1:8000/dashboard) or
+[stream statistics](http://127.0.0.1:8000/events/stats). No external services
+are required. The demo only sends clearly labeled synthetic telemetry to
+the selected API URL.
 
 ## Runnable example
 

@@ -460,6 +460,7 @@ def readiness() -> JSONResponse:
     checks = {}
     for name, tracked_key, limit_key in (
         ("sources", "tracked_sources", "source_limit"),
+        ("metrics", "tracked_metrics", "metric_limit"),
         ("streams", "tracked_streams", "stream_limit"),
     ):
         tracked = cardinality[tracked_key]

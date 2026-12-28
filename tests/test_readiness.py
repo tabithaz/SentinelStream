@@ -33,6 +33,12 @@ def test_readiness_reports_capacity_headroom(monkeypatch) -> None:
                 "limit": 10,
                 "utilization_percent": 10.0,
             },
+            "metrics": {
+                "ready": True,
+                "tracked": 1,
+                "limit": 1000,
+                "utilization_percent": 0.1,
+            },
             "streams": {
                 "ready": True,
                 "tracked": 1,

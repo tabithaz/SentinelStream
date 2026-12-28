@@ -79,3 +79,13 @@ def test_invalid_threshold_metric_key_does_not_echo_user_controlled_location():
         not {"input", "ctx", "url"}.intersection(item)
         for item in response.json()["detail"]
     )
+
+
+def test_unknown_field_name_is_not_reflected():
+    secret = "private-secret-in-field-name-987"
+    payload = {"source": "sensor", "metric": "temperature", "value": 10,
+               "timestamp": "2026-10-06T20:00:00Z", secret: "hidden"}
+    response = TestClient(app).post("/events", json=payload)
+    assert response.status_code == 422
+    assert secret not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "[redacted]"]

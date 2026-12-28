@@ -38,7 +38,7 @@ def test_single_event_rejects_unknown_fields_before_mutation(
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["type"] == "extra_forbidden"
-    assert response.json()["detail"][0]["loc"] == ["body", "sequence_number"]
+    assert response.json()["detail"][0]["loc"] == ["body", "[redacted]"]
     assert isolated_processor.stats()["processed"] == 0
 
 
@@ -51,7 +51,7 @@ def test_batch_rejects_unknown_fields_atomically(
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", 1, "valu"]
+    assert response.json()["detail"][0]["loc"] == ["body", 1, "[redacted]"]
     assert isolated_processor.stats()["processed"] == 0
 
 
