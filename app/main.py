@@ -193,9 +193,16 @@ def _is_event_write(request: Request) -> bool:
 async def protect_event_writes(request: Request, call_next):
     """Require an API key for event mutation when one is configured."""
     expected_key = os.getenv("SENTINELSTREAM_API_KEY", "")
-    if expected_key and _is_event_write(request):
+    # In private mode all operational data and actions require a key; probes
+    # and the static login/dashboard shell remain accessible. A signed GitHub
+    # webhook uses its own verification and never exposes operational data.
+    mode = os.getenv("SENTINELSTREAM_PRIVATE_API", "0")
+    if mode not in {"0", "1"} or (mode == "1" and len(expected_key) < 32):
+        return JSONResponse(status_code=503, content={"detail": "private API configuration invalid"})
+    private = mode == "1" and request.url.path not in {"/health", "/ready", "/dashboard"}
+    if expected_key and (_is_event_write(request) or private):
         supplied_key = request.headers.get("X-API-Key", "")
-        if not supplied_key or not hmac.compare_digest(supplied_key, expected_key):
+        if not supplied_key or not hmac.compare_digest(supplied_key.encode("utf-8"), expected_key.encode("utf-8")):
             return JSONResponse(
                 status_code=401,
                 content={"detail": "valid X-API-Key required"},

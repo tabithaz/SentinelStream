@@ -534,3 +534,16 @@ SentinelStream v1.0 includes validated event ingestion, bounded thread-safe proc
 - Add a broker adapter for Kafka-compatible ingestion
 - Add an append-only event store and transactional multi-writer checkpoints
 - Add sustained load and multi-process deployment tests
+
+
+## Private API deployment
+
+For an authenticated service, set `SENTINELSTREAM_PRIVATE_API=1` and configure
+`SENTINELSTREAM_API_KEY` with a randomly generated secret of at least 32
+characters. Missing/invalid configuration fails closed with HTTP 503.
+Operational reads and writes, metrics, and API documentation then require
+`X-API-Key`; health/readiness probes and the static dashboard shell remain
+public. Enter the key in the dashboard password field to load data. The key is
+not persisted by the dashboard. Use TLS at a trusted reverse proxy or ingress,
+private networking, secret injection and an independent backup/restore process.
+This is shared-key authentication, not multi-tenant identity or role-based access control.

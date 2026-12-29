@@ -4,6 +4,7 @@ services:
     environment:
       SENTINELSTREAM_STATE_DB: /data/stream.db
       SENTINELSTREAM_API_KEY: ${SENTINELSTREAM_API_KEY:-}
+      SENTINELSTREAM_PRIVATE_API: ${SENTINELSTREAM_PRIVATE_API:-0}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
