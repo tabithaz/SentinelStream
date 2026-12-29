@@ -30,6 +30,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
 from app.bursts import analyze_event_bursts
+from app.durable import StorageUnavailable
 from app.bulkhead import InFlightLimiter
 from app.capacity import summarize_backpressure
 from app.models import TelemetryEvent, ThresholdConfiguration
@@ -435,6 +436,12 @@ async def validation_error_response(
     return JSONResponse(status_code=422, content={"detail": _json_safe(details)})
 
 
+@app.exception_handler(StorageUnavailable)
+async def checkpoint_error_response(_request: Request, _error: StorageUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "durable checkpoint unavailable"},
+                        headers={"Retry-After": "5"})
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "healthy", **runtime_provenance()}
@@ -454,6 +461,11 @@ def readiness() -> JSONResponse:
             },
             headers={"Retry-After": "5"},
         )
+
+    if hasattr(processor, "storage_ready") and not processor.storage_ready():
+        return JSONResponse(status_code=503, content={"status": "not_ready",
+            "service": "sentinelstream", "reason": "checkpoint_unavailable"},
+            headers={"Retry-After": "5"})
 
     cardinality = processor.stats()["cardinality"]
     threshold = _readiness_cardinality_percent()

@@ -127,6 +127,10 @@ class EventProcessor:
             if value <= 0:
                 raise ValueError(f"{variable} must be a positive integer")
             configured[argument] = value
+        filename = os.getenv("SENTINELSTREAM_STATE_DB", "").strip()
+        if filename:
+            from app.durable import DurableEventProcessor
+            return DurableEventProcessor(filename, **configured)
         return cls(**configured)
 
     def process(self, event: TelemetryEvent) -> dict:

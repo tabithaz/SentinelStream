@@ -2,7 +2,7 @@
 
 SentinelStream is a FastAPI service for validating telemetry events and diagnosing the health of event-processing streams. It accepts individual events or bounded batches, detects anomalies, duplicates, and ordering problems, and exposes operational reports for throughput, capacity, reliability, and recovery.
 
-The project focuses on the processing and observability layer that would sit behind a Kafka or similar event broker. Its current implementation is self-contained: event history and deduplication keys are bounded in memory so it can be run and reviewed without external infrastructure. Bounded source and metric aggregates are retained for the process lifetime; overflow counters preserve visibility when cardinality limits are reached.
+The project focuses on the processing and observability layer that would sit behind a Kafka or similar event broker. Its implementation is self-contained: event history and deduplication keys are bounded, with an optional SQLite checkpoint for restart recovery, so it can be run without external infrastructure. Bounded source and metric aggregates are retained for the process lifetime; overflow counters preserve visibility when cardinality limits are reached.
 
 ## Current capabilities
 
@@ -20,6 +20,7 @@ The project focuses on the processing and observability layer that would sit beh
 - Versioned runtime threshold updates with optimistic concurrency control
 - Bounded threshold-change audit history with reasons and metric-level diffs
 - Bounded event history and duplicate-delivery suppression
+- Optional atomic SQLite checkpoints with restart recovery and stale-writer fencing
 - Deterministic event IDs for tracing accepted events and duplicate deliveries
 - End-to-end correlation IDs for distributed incident tracing
 - Correlated incident summaries across sources, metrics, anomalies, and ordering faults
@@ -132,6 +133,35 @@ Production memory bounds are configurable without rebuilding the service. Set
 `SENTINELSTREAM_THRESHOLD_HISTORY_SIZE` to positive integers. SentinelStream
 fails fast during startup when any capacity setting is invalid instead of
 silently running with an unintended memory or observability limit.
+
+## Persistent single-process mode
+
+```bash
+SENTINELSTREAM_STATE_DB=./stream.db uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Restart with the same path and capacity settings to recover retained events,
+deduplication and idempotency state, stream ordering, thresholds, and lifetime
+counters. Every mutation commits a versioned SQLite checkpoint before returning
+success; a failed transaction rolls memory back and returns HTTP 503. A second
+writer is fenced by the checkpoint revision and fails readiness on a stale
+revision. A checkpoint is capped at 64 MiB. Keep the database private, backed up,
+and on local durable storage; retained events may contain sensitive values.
+
+This is a single-process recovery mode, not a shared event broker or distributed
+database. Do not enable it with multiple Uvicorn workers or replicas. Each
+mutation serializes bounded state; use in-memory mode for higher throughput or
+a future transactional event-store adapter for multi-writer deployment.
+
+For a containerized persistent demo:
+
+```bash
+docker compose up --build -d
+curl http://127.0.0.1:8000/ready
+docker compose restart api
+```
+
+The Compose volume persists across restarts; deleting the volume deletes data.
 
 ## Run with Docker
 
@@ -502,5 +532,5 @@ SentinelStream v1.0 includes validated event ingestion, bounded thread-safe proc
 ## Future extensions
 
 - Add a broker adapter for Kafka-compatible ingestion
-- Persist events and checkpoints outside process memory
+- Add an append-only event store and transactional multi-writer checkpoints
 - Add sustained load and multi-process deployment tests

@@ -20,7 +20,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --create-home --uid 10001 sentinelstream
+RUN useradd --create-home --uid 10001 sentinelstream \
+    && mkdir -p /data && chown sentinelstream:sentinelstream /data
 USER sentinelstream
 
 EXPOSE 8000

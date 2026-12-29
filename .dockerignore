@@ -6,3 +6,7 @@ __pycache__
 *.pyc
 tests
 README.md
+
+*.db
+*.db-wal
+*.db-shm

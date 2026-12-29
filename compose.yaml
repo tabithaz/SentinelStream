@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    environment:
+      SENTINELSTREAM_STATE_DB: /data/stream.db
+      SENTINELSTREAM_API_KEY: ${SENTINELSTREAM_API_KEY:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - checkpoint:/data
+volumes:
+  checkpoint:
